@@ -37,6 +37,7 @@
   let tour = null;
   let viewer = null;
   let currentSceneId = null;
+  let entryPlanet = null;
 
   function showFatal(title, msg) {
     el.fatalTitle.textContent = title || '展厅无法打开';
@@ -153,11 +154,17 @@
     document.getElementById('zoomOut').addEventListener('click', () => {
       if (viewer) viewer.setHfov(Math.min(125, viewer.getHfov() + 12), 220);
     });
+    const planetBtn = document.getElementById('planetBtn');
+    if (planetBtn) planetBtn.addEventListener('click', replayPlanet);
     document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
     document.addEventListener('fullscreenchange', () => {
       document.getElementById('fsBtn').textContent = document.fullscreenElement ? '🗗' : '⛶';
     });
-    el.enterBtn.addEventListener('click', () => el.intro.classList.add('hide'));
+    // 兜底开场卡片的进入按钮（圆球动画不可用时使用）
+    el.enterBtn.addEventListener('click', () => {
+      el.intro.classList.add('hide');
+      settleIntoPano(currentSceneId);
+    });
     // 键盘左右切换场景
     document.addEventListener('keydown', (e) => {
       if (!viewer || !tour) return;
@@ -175,6 +182,64 @@
     } else {
       (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     }
+  }
+
+  // 圆球动画结束后，让 Pannellum 从当前视角缓慢推近到场景默认机位，
+  // 与圆球推进末帧衔接成「穿入照片 → 镜头继续呼吸推近」的完整动效（无瞬间跳变）
+  function settleIntoPano(sceneId) {
+    if (!viewer || !tour) return;
+    const s = tour.scenes.find((x) => x.id === sceneId) || tour.scenes[0];
+    if (!s) return;
+    try {
+      const pitch = Number(s.pitch) || 0;
+      const yaw = Number(s.yaw) || 0;
+      viewer.lookAt(pitch, yaw, 94, 1800);
+    } catch (e) { /* 动画异常不阻塞，全景仍可手动浏览 */ }
+  }
+
+  // 🌍 重播：以当前场景的全景图重新播放「圆球 → 近景」
+  function replayPlanet() {
+    if (!window.VRPlanet || !tour || !tour.scenes.length) return;
+    const s = tour.scenes.find((x) => x.id === currentSceneId) || tour.scenes[0];
+    if (!s) return;
+    if (entryPlanet) { try { entryPlanet.destroy(); } catch (e) {} entryPlanet = null; }
+    entryPlanet = window.VRPlanet.play({
+      gate: false,
+      image: s.image,
+      title: s.title || tour.title,
+      subtitle: tour.title,
+      duration: 4000,
+      onDone: () => { entryPlanet = null; settleIntoPano(s.id); },
+    });
+  }
+  // 静态导出包左上角返回键通过它重新呼出圆球（动态页返回键仍回首页）
+  window.__vrReplayPlanet = replayPlanet;
+
+  // 打开链接即播放圆球开场门；WebGL/THREE 不可用时回退到普通封面卡片
+  function launchEntryPlanet() {
+    const first = tour.scenes[0];
+    if (!window.VRPlanet || !window.THREE) {
+      el.intro.classList.remove('hide');
+      return;
+    }
+    el.intro.classList.add('hide');
+    entryPlanet = window.VRPlanet.play({
+      gate: true,
+      image: first.image,
+      title: tour.title,
+      subtitle: first.title || '360° 全景场景',
+      ctaText: '进入展厅 · 开始漫游',
+      onDone: () => {
+        entryPlanet = null;
+        settleIntoPano(currentSceneId || first.id);
+      },
+      onError: () => {
+        entryPlanet = null;
+        el.intro.classList.remove('hide');
+      },
+    });
+    // play 在环境不支持时返回 null（onError 已处理），双保险
+    if (!entryPlanet) el.intro.classList.remove('hide');
   }
 
   async function init() {
@@ -221,6 +286,9 @@
 
       currentSceneId = tour.scenes[0].id;
       setActiveThumb(currentSceneId);
+
+      // 打开链接即进入「圆球全景」开场门（WebGL 不可用时自动回退到封面卡片）
+      launchEntryPlanet();
 
       // 若 8 秒后仍未触发 load（例如缓存事件顺序差异），也收起 loading
       setTimeout(() => setLoading(false), 9000);

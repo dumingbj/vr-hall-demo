@@ -19,12 +19,13 @@
 </div>
 
 <header class="vr-top">
-  <button class="vr-back" onclick="document.getElementById('intro').classList.remove('hide')" title="返回首页">‹</button>
+  <button class="vr-back" onclick="if(window.__vrReplayPlanet){window.__vrReplayPlanet()}else{document.getElementById('intro').classList.remove('hide')}" title="返回首页">‹</button>
   <div class="vr-titles">
     <div class="t1" id="tourTitle">VR 展厅</div>
     <div class="t2" id="sceneTitle"></div>
   </div>
   <div class="spacer"></div>
+  <button class="vr-icon-btn" id="planetBtn" title="重播圆球开场动画">🌍</button>
   <button class="vr-icon-btn" id="zoomOut" title="缩小">−</button>
   <button class="vr-icon-btn" id="zoomIn" title="放大">＋</button>
   <button class="vr-icon-btn" id="fsBtn" title="全屏">⛶</button>
@@ -57,6 +58,8 @@
   </div>
 </div>
 
+<script src="assets/three.min.js"></script>
+<script src="assets/planet-intro.js"></script>
 <script src="data.js"></script>
 <script src="assets/pannellum.js"></script>
 <script src="assets/view.js"></script>
